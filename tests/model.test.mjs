@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { flushAnnual, pumpHeadKwhPerM3 } from '../web/js/model.js';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const data = JSON.parse(fs.readFileSync(path.join(root, 'web/data/study.json'), 'utf8'));
+
+test('5 flush systems in dataset', () => assert.equal(data.systems.length, 5));
+test('6L × 4ppl × 5/day × 365 = 43.8 m³/yr', () => assert.ok(Math.abs(flushAnnual(6,4,5).m3 - 43.8) < 1e-9));
+test('13L uses > 8x 1.6L vacuum', () => assert.ok(flushAnnual(13).m3 / flushAnnual(1.6).m3 > 8));
+test('kwh equals m3 * intensity', () => assert.ok(Math.abs(flushAnnual(6,4,5,1.2).kwh - 43.8*1.2) < 1e-9));
+test('100 m head @ 65% eff ~0.42 kWh/m3', () => assert.ok(Math.abs(pumpHeadKwhPerM3(100, 0.65) - 0.419) < 0.01));
+test('head energy scales linearly with headM', () => assert.ok(Math.abs(pumpHeadKwhPerM3(200) / pumpHeadKwhPerM3(100) - 2) < 1e-9));
+test('higher pump efficiency cuts kWh/m3', () => assert.ok(pumpHeadKwhPerM3(100, 0.8) < pumpHeadKwhPerM3(100, 0.5)));
+test('desal intensity (3.5 kWh/m3) spikes legacy > 300 kWh/yr', () => assert.ok(flushAnnual(13,4,5,3.5).kwh > 300));
+test('household size scales linearly', () => assert.equal(flushAnnual(4,6).m3, 2 * flushAnnual(4,3).m3));
+test('zero flush volume yields zero', () => assert.equal(flushAnnual(0,4,5).kwh, 0));
+test('dataset sorted ascending by litres', () => assert.ok(data.systems[0].litres < data.systems[4].litres));
+test('dual-flush saves 33% over 6L', () => assert.ok(Math.abs(1 - flushAnnual(4).m3 / flushAnnual(6).m3 - 1/3) < 1e-9));

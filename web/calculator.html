@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Calculator · Toilet Flush Gravity Energy Ledger</title>
+<link rel="stylesheet" href="css/site.css">
+</head><body>
+<header class="mast"><div class="in"></div></header>
+<main class="wrap">
+<section class="hero" style="padding-bottom:0">
+  <div class="kicker">Interactive Lab · #310 · Everyday physics & domestic math</div>
+  <h1>Dial cistern volume, pumping head & household size</h1>
+</section>
+<div class="calc">
+  <aside class="card side">
+<div class="ctl"><label>Flush volume (L) <span class="v" id="l-fv"></span></label><input id="r-fv" type="range" min="1.5" max="15" step="0.5" value="6.0"></div>
+<div class="ctl"><label>People in household <span class="v" id="l-pp"></span></label><input id="r-pp" type="range" min="1" max="8" step="1" value="4"></div>
+<div class="ctl"><label>System intensity (kWh/m³) <span class="v" id="l-ki"></span></label><input id="r-ki" type="range" min="0.2" max="4.0" step="0.1" value="0.85"></div></aside>
+  <section>
+    <div class="kpis" id="ck" style="margin-bottom:16px"></div>
+    <div class="card panel">
+      <h3 id="cc-title">Annual flush water (m³) & electricity (kWh) per household</h3>
+      <div id="cc"></div>
+    </div>
+  </section>
+</div>
+</main>
+<footer><div class="in"></div></footer>
+<script type="module">
+import { COL, fmt, svg, text, scale, nice, ticks, hover, clear, renderChrome } from './js/kit.js';
+import { flushAnnual } from './js/model.js';
+renderChrome({ brandMain: "Drinking Water Down the Drain", brandSub: "Head-Loss & Pumping Energy Audit", repo: "https://github.com/sanh2o/toilet-flush-gravity-energy-ledger", tabs: [['home','index.html',"Overview"],['calc','calculator.html',"Calculator"],['meth','methods.html',"Methods"]], active: 'calc', footerHtml: '<span>Zero-LLM browser math</span><span>MIT License</span>' });
+const data = await (await fetch('./data/study.json')).json();
+const rf=document.getElementById('r-fv'), rp=document.getElementById('r-pp'), rk=document.getElementById('r-ki');
+function render(){
+  const fv=+rf.value, pp=+rp.value, ki=+rk.value;
+  document.getElementById('l-fv').textContent=`${fv.toFixed(1)} L`;
+  document.getElementById('l-pp').textContent=`${pp}`;
+  document.getElementById('l-ki').textContent=`${ki.toFixed(2)} kWh/m³`;
+  const cur=flushAnnual(fv,pp,5,ki), d4=flushAnnual(4,pp,5,ki);
+  document.getElementById('ck').innerHTML=`<div class="kpi ${fv>6?'warn':'good'}"><b>${cur.m3.toFixed(1)} m³</b><span>Annual flush water</span></div><div class="kpi"><b>${cur.kwh.toFixed(0)} kWh</b><span>Annual system kWh</span></div><div class="kpi good"><b>${Math.max(0,cur.m3-d4.m3).toFixed(1)} m³</b><span>Saved vs. 4 L dual</span></div><div class="kpi"><b>${(cur.m3*1000/365).toFixed(0)} L</b><span>Household / day</span></div>`;
+  const host=clear(document.getElementById('cc')),W=560,H=195,sx=scale(0,Math.max(20,flushAnnual(15,pp,5,ki).m3)*1.15,115,W-60);
+  const g=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:'chart'},host);
+  [[1.6,'Vacuum'],[4,'Dual 4L'],[6,'Std 6L'],[13,'Legacy 13L'],[fv,'Selected']].forEach(([l,nm],i)=>{const v=flushAnnual(l,pp,5,ki).m3,y=14+i*35;text(g,108,y+16,nm,{'text-anchor':'end','font-size':10.5});svg('rect',{x:115,y:y+2,width:Math.max(2,sx(v)-115),height:20,rx:3,fill:nm==='Selected'?COL.terra:COL.teal},g);text(g,sx(v)+6,y+16,`${v.toFixed(1)} m³`,{class:'lbl'});});
+}
+[rf,rp,rk].forEach(e=>{e.addEventListener('input',render);e.addEventListener('change',render);});
+render();
+;(() => {
+  const sync = () => {
+    const qs = new URLSearchParams();
+    document.querySelectorAll('input[type="range"],select').forEach((el, i) => qs.set(el.id || `p${i}`, el.value));
+    if ([...qs.keys()].length) history.replaceState(null, '', `?${qs.toString()}`);
+  };
+  document.querySelectorAll('input[type="range"],select').forEach((el) => {
+    el.addEventListener('input', sync);
+    el.addEventListener('change', sync);
+  });
+})();
+</script>
+</body></html>
